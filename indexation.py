@@ -3,6 +3,7 @@ import numpy
 from sklearn.feature_extraction.text import CountVectorizer
 
 
+
 def _memoire_matrice(matrice):
     if matrice is None:
         return 0.0
@@ -38,12 +39,16 @@ def construire_index(docs_tokens, ids_docs):
     TF = (F / max_par_doc).astype(numpy.float32)
 
     df = (F > 0).sum(axis=0)
-    idf = numpy.log(nb_docs / df)
+    idf = numpy.log2(nb_docs / df)
     TFIDF = (TF * idf).astype(numpy.float32)
 
     resultats = {
         "vocabulaire": vocabulaire,
         "ids_docs": ids_docs,
+        "idf": {
+            mot: float(idf[j])
+            for j, mot in enumerate(vocabulaire)
+        },
     }
 
     modeles = {
@@ -74,6 +79,10 @@ def construire_index(docs_tokens, ids_docs):
             "matrice_terme_doc": matrice_terme_doc,
             "matrice_doc_terme": matrice_doc_terme,
             "liste_inversee": liste_inversee,
+            "normes_documents": {
+                str(doc_id): float(numpy.sqrt(numpy.dot(mat[i], mat[i])))
+                for i, doc_id in enumerate(ids_docs)
+            },
         }
 
     return resultats

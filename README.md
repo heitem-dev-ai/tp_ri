@@ -57,9 +57,84 @@ print(configuration)
 - **BoW** : 1 si un terme est présent, sinon 0.
 - **F** : nombre brut d'occurrences.
 - **TF** : fréquence divisée par la fréquence maximale du document.
-- **TF-IDF** : `TF × log(N / df)`.
+- **TF-IDF** : `TF × log2(N / df)`.
 
 Chaque modèle est enregistré sous forme de deux orientations de matrice et d'une liste inversée.
+
+## Phase 2 — préparation du corpus et recherche
+
+Le chargeur `charger_corpus_reuters` conserve les dépêches ayant au moins une des classes
+sélectionnées et renvoie aussi toutes leurs classes Reuters. Pour préparer le corpus et exporter
+les classes :
+
+```python
+import chargement
+
+documents, classes = chargement.charger_corpus_reuters(
+    r"C:\chemin\vers\reuters", nb_max=1000
+)
+chargement.exporter_classes_json(classes, "classes.json")
+```
+
+Le module `recherche` réutilise le pipeline et les index existants. `rechercher` accepte les
+modèles `bow`, `f`, `tf`, `tfidf`, ainsi que le cosinus et le produit scalaire. Il renvoie
+`results` (identifiant et score), `query_terms` et `unknown_terms`. Exemple :
+
+```python
+import indexation
+import pretraitement
+import recherche
+
+tokens = {
+    doc_id: pretraitement.appliquer_pipeline(texte, etapes)
+    for doc_id, texte in documents.items()
+}
+index = indexation.construire_index(tokens, list(documents))
+resultat = recherche.rechercher(
+    "oil prices", index, etapes, modele="tfidf", matching="cosinus", k=10
+)
+```
+
+Le dossier `test_docs` ne contient qu'un fichier Reuters de démonstration ; il ne suffit pas
+pour satisfaire l'exigence de 1 000 documents. Il faut fournir le corpus Reuters complet pour
+valider cette taille.
+
+## Lancement de la phase 2
+
+Après avoir chargé ou généré les index dans la phase 1 :
+
+```powershell
+python gui_phase2.py
+```
+
+La fenêtre fournit la recherche, les comptes, les sauvegardes, les exports CSV/JSON,
+l'historique et le tableau d'évaluation. Les données locales sont enregistrées dans
+`data/utilisateurs.json`, `data/recherches_sauvegardees.json` et
+`data/jugements_recherche.json`.
+
+## Expérience Reuters complète
+
+Le corpus complet est extrait dans `corpus_reuters`. Pour générer l'index,
+les fichiers TREC, le tableau récapitulatif et les graphiques :
+
+```powershell
+python experiences_phase2.py
+```
+
+Les résultats sont enregistrés dans `experiences_phase2` :
+
+- `index/` : index, documents et classes ;
+- `qrels.txt` : jugements TREC ;
+- `queries.json` : requêtes Q-nom et Q-desc ;
+- `trec/` : un run par configuration ;
+- `tableaux/tableau_recapitulatif.csv` ;
+- `graphiques/` : courbes, histogrammes et courbes P@k.
+
+Pour vérifier une configuration avec l'exécutable trec_eval officiel :
+
+```powershell
+python verifier_trec_eval.py
+```
 
 ## Notes
 

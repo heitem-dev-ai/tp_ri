@@ -1,4 +1,5 @@
 import csv
+import json
 import os
 import random
 import time
@@ -11,6 +12,7 @@ import indexation
 import stockage
 
 
+
 class Application:
     def __init__(self):
         self.root = tk.Tk()
@@ -18,6 +20,7 @@ class Application:
         self.root.geometry("1000x850")
 
         self.documents = {}
+        self.classes_documents = {}
         self.resultats = None
         self.chemin_corpus = ""
         self.chemin_sauvegarde = ""
@@ -183,6 +186,7 @@ class Application:
         frame.pack(fill="x", padx=10, pady=5)
 
         ttk.Button(frame, text="Générer les Index", command=self.generer).pack(side="left", padx=5)
+        ttk.Button(frame, text="Sauvegarder pour la Phase 2", command=self.sauvegarder_phase2).pack(side="left", padx=5)
         ttk.Button(frame, text="Exporter les Index (.zip)", command=self.sauvegarder).pack(side="left", padx=5)
         ttk.Button(frame, text="Publier les paramètres", command=self.publier).pack(side="left", padx=5)
 
@@ -243,15 +247,19 @@ class Application:
 
         try:
             if self.type_source.get() == "sgm":
-                documents = chargement.charger_documents(source, nb_max=nb_max)
+                documents, classes_documents = chargement.charger_corpus_reuters(
+                    source, nb_max=nb_max
+                )
             else:
                 documents = chargement.charger_csv(source, nb_max=nb_max)
+                classes_documents = {}
         except (OSError, ValueError, UnicodeError, csv.Error) as erreur:
             messagebox.showerror("Erreur de chargement", f"Impossible de lire ce dossier :\n{erreur}")
             return
 
         self.chemin_corpus = source
         self.documents = documents
+        self.classes_documents = classes_documents
         source_nom = "Reuters SGML/XML" if self.type_source.get() == "sgm" else "Reuters CSV"
         self.label_docs.config(text=f"{len(self.documents)} document(s) chargé(s)")
         self.label_source.config(text=f"{source_nom} : {source}")
@@ -416,6 +424,38 @@ class Application:
 
         messagebox.showinfo("Succès", f"Index générés avec succès en {t_total:.2f} s !")
 
+    def sauvegarder_phase2(self):
+        if not self.resultats:
+            messagebox.showwarning("Attention", "Veuillez d'abord générer les index.")
+            return
+        dossier = filedialog.askdirectory(
+            title="Choisir un dossier pour l'index de recherche",
+            initialdir=os.path.dirname(os.path.abspath(__file__)),
+        )
+        if not dossier:
+            return
+        try:
+            stockage.sauvegarder_index(
+                self.resultats,
+                dossier,
+                self.etapes_indexees or self.get_etapes_actives(),
+            )
+            with open(os.path.join(dossier, "documents.json"), "w", encoding="utf-8") as fichier:
+                json.dump(self.documents, fichier, indent=2, ensure_ascii=False)
+            donnees_classes = [
+                {"newid": doc_id, "classes": classes}
+                for doc_id, classes in self.classes_documents.items()
+            ]
+            with open(os.path.join(dossier, "classes.json"), "w", encoding="utf-8") as fichier:
+                json.dump(donnees_classes, fichier, indent=2, ensure_ascii=False)
+        except (OSError, ValueError) as erreur:
+            messagebox.showerror("Erreur", str(erreur))
+            return
+        messagebox.showinfo(
+            "Sauvegarde terminée",
+            f"Index, documents et classes enregistrés dans :\n{dossier}",
+        )
+
     def sauvegarder(self):
         if not self.resultats:
             messagebox.showwarning("Attention", "Veuillez d'abord générer les index.")
@@ -488,7 +528,7 @@ class Application:
 
         fenetre = tk.Toplevel(self.root)
         fenetre.title("Publier la configuration")
-        fenetre.geometry("440x200")
+        fenetre.geometry("560x300")
         fenetre.resizable(False, False)
         ttk.Label(
             fenetre,
@@ -502,6 +542,36 @@ class Application:
         limite = ttk.Combobox(ligne, width=12, values=("10", "100", "500", "1000"))
         limite.set("1000")
         limite.pack(side="left", padx=8)
+
+        grille = ttk.Frame(fenetre)
+        grille.pack(fill="x", padx=14, pady=5)
+        ttk.Label(grille, text="Modèle :").grid(row=0, column=0, padx=4, pady=3)
+        modele = ttk.Combobox(grille, state="readonly", width=12,
+                              values=("bow", "f", "tf", "tfidf"))
+        modele.set("tfidf")
+        modele.grid(row=0, column=1)
+        ttk.Label(grille, text="Matching :").grid(row=0, column=2, padx=4)
+        matching = ttk.Combobox(grille, state="readonly", width=18,
+                                values=("cosinus", "produit_scalaire", "dice",
+                                        "jaccard", "euclidienne",
+                                        "booleen_et", "booleen_ou"))
+        matching.set("cosinus")
+        matching.grid(row=0, column=3)
+        ttk.Label(grille, text="K :").grid(row=1, column=0, padx=4, pady=3)
+        k = ttk.Combobox(grille, width=8, values=("5", "10", "20", "50"))
+        k.set("10")
+        k.grid(row=1, column=1)
+        ttk.Label(grille, text="Maximum termes :").grid(row=1, column=2, padx=4)
+        max_termes = ttk.Combobox(grille, width=8, values=("10", "20", "30", "50"))
+        max_termes.set("30")
+        max_termes.grid(row=1, column=3)
+        ttk.Label(grille, text="Longueur dépassée :").grid(row=2, column=0, padx=4)
+        comportement = ttk.Combobox(
+            grille, state="readonly", width=16,
+            values=("troncature", "refus"),
+        )
+        comportement.set("troncature")
+        comportement.grid(row=2, column=1)
 
         ttk.Label(
             fenetre,
@@ -536,6 +606,11 @@ class Application:
                     os.path.basename(self.chemin_corpus),
                     self.get_etapes_actives(),
                     maximum,
+                    modele=modele.get(),
+                    matching=matching.get(),
+                    k=int(k.get()),
+                    max_termes=int(max_termes.get()),
+                    comportement_longueur=comportement.get(),
                 )
             except (OSError, ValueError) as erreur:
                 messagebox.showerror("Erreur de publication", str(erreur))

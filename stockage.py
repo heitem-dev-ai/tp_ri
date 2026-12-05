@@ -88,6 +88,7 @@ def exporter_index_zip(resultats, chemin_zip, etapes, format_sortie, source=None
             contenu = {
                 "vocabulaire": resultats["vocabulaire"],
                 "ids_docs": resultats["ids_docs"],
+                "idf": resultats.get("idf", {}),
                 "modeles": {},
             }
             for nom in ("bow", "f", "tf", "tfidf"):
@@ -96,6 +97,7 @@ def exporter_index_zip(resultats, chemin_zip, etapes, format_sortie, source=None
                     "matrice_terme_doc": modele["matrice_terme_doc"].tolist(),
                     "matrice_doc_terme": modele["matrice_doc_terme"].tolist(),
                     "liste_inversee": modele["liste_inversee"],
+                    "normes_documents": modele.get("normes_documents", {}),
                 }
             archive.writestr(
                 "index.json",
@@ -126,7 +128,9 @@ def exporter_index_zip(resultats, chemin_zip, etapes, format_sortie, source=None
     return chemin_zip
 
 
-def publier_configuration(chemin, type_source, nom_source, etapes, max_documents):
+def publier_configuration(chemin, type_source, nom_source, etapes, max_documents,
+                          modele="tfidf", matching="cosinus", k=10,
+                          max_termes=30, comportement_longueur="troncature"):
     """Sauvegarde localement les paramètres destinés au futur module utilisateur."""
     if max_documents <= 0:
         raise ValueError("La limite de documents doit être positive.")
@@ -138,6 +142,13 @@ def publier_configuration(chemin, type_source, nom_source, etapes, max_documents
         },
         "pipeline": etapes,
         "limite_documents_utilisateur": max_documents,
+        "recherche": {
+            "modele": modele,
+            "matching": matching,
+            "K": k,
+            "taille_max_requete": max_termes,
+            "comportement_longueur": comportement_longueur,
+        },
         "date_publication": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }
     with open(chemin, "w", encoding="utf-8") as fichier:

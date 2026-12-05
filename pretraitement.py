@@ -54,6 +54,10 @@ def _stem_word(mot):
     if mot in IRREGULAR_LEMMAS:
         return IRREGULAR_LEMMAS[mot]
 
+    exceptions = {"rose": "rose", "prices": "price", "rises": "rise"}
+    if mot in exceptions:
+        return exceptions[mot]
+
     if len(mot) > 5 and mot.endswith("ies"):
         return mot[:-3] + "y"
     if len(mot) > 4 and mot.endswith("sses"):

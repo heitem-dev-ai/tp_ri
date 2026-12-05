@@ -1,5 +1,3 @@
-(
-echo GUIDE_PROJET_RI_PHASE1.pdf
-echo generer_pdf.py
-echo generer_rapports.py
-) > .gitignore
+__pycache__/
+*.py[cod]
+data/

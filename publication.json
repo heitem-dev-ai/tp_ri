@@ -1,0 +1,21 @@
+{
+  "jeu_de_donnees": {
+    "type": "sgm",
+    "nom": "test_docs"
+  },
+  "pipeline": [
+    "tag_cleaning",
+    "normalisation",
+    "stopwords",
+    "stemming"
+  ],
+  "limite_documents_utilisateur": 1000,
+  "recherche": {
+    "modele": "tfidf",
+    "matching": "cosinus",
+    "K": 10,
+    "taille_max_requete": 30,
+    "comportement_longueur": "troncature"
+  },
+  "date_publication": "2026-11-08 14:47:17"
+}
